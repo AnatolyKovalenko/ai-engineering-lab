@@ -4,7 +4,7 @@ import { DefaultChatTransport } from 'ai';
 
 export function App() {
   const [input, setInput] = useState('');
-  const { messages, sendMessage, status } = useChat({
+  const { messages, sendMessage, status, error } = useChat({
     transport: new DefaultChatTransport({
       api: 'http://localhost:3000/api/chat',
     }),
@@ -38,6 +38,12 @@ export function App() {
           </div>
         ))}
       </div>
+
+      {error && (
+        <div style={{ color: 'red', marginBottom: 12 }}>
+          Помилка: {error.message}
+        </div>
+      )}
 
       <form onSubmit={handleSubmit} style={{ display: 'flex', gap: 8 }}>
         <input

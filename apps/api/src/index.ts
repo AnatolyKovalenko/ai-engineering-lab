@@ -13,7 +13,7 @@ app.post('/api/chat', async (c) => {
   const { messages } = await c.req.json();
 
   const result = streamText({
-    model: google('gemini-2.5-flash'),
+    model: google('gemini-3.5-flash-lite'),
     messages: await convertToModelMessages(messages),
   });
 
