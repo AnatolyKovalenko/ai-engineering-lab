@@ -36,30 +36,30 @@ app.get('/api/chat', async (c) => {
 // Stream AI response and persist messages to PostgreSQL
 app.post('/api/chat', async (c) => {
   const { messages } = await c.req.json();
-    const chat = await getOrCreateDefaultChat();
+  const chat = await getOrCreateDefaultChat();
 
-    // Persist the latest user message before starting the stream
-    const lastUserMessage = messages[messages.length - 1];
-    if (lastUserMessage?.role === 'user') {
+  // Persist the latest user message before starting the stream
+  const lastUserMessage = messages[messages.length - 1];
+  if (lastUserMessage?.role === 'user') {
+    await db.insert(messagesTable).values({
+      chatId: chat.id,
+      role: 'user',
+      parts: lastUserMessage.parts,
+    });
+  }
+
+  const result = streamText({
+    model: google('gemini-3.5-flash-lite'),
+    messages: await convertToModelMessages(messages),
+    // Persist the complete assistant response once streaming finishes
+    async onFinish({ text }) {
       await db.insert(messagesTable).values({
         chatId: chat.id,
-        role: 'user',
-        parts: lastUserMessage.parts,
+        role: 'assistant',
+        parts: [{ type: 'text', text }],
       });
-    }
-
-    const result = streamText({
-      model: google('gemini-3.5-flash-lite'),
-      messages: await convertToModelMessages(messages),
-      // Persist the complete assistant response once streaming finishes
-      async onFinish({ text }) {
-        await db.insert(messagesTable).values({
-          chatId: chat.id,
-          role: 'assistant',
-          parts: [{ type: 'text', text }],
-        });
-      },
-    });
+    },
+  });
 
   return result.toUIMessageStreamResponse();
 });
