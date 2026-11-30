@@ -1,7 +1,8 @@
 import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
-import { streamText, convertToModelMessages, generateText, Output } from 'ai';
+import { streamText, generateText, Output, convertToModelMessages, stepCountIs } from 'ai';
+import { chatTools } from './tools.js';
 import { google } from '@ai-sdk/google';
 import { db } from './db/index.js';
 import { chats, messages as messagesTable } from './db/schema.js';
@@ -52,13 +53,17 @@ app.post('/api/chat', async (c) => {
   const result = streamText({
     model: google('gemini-3.5-flash-lite'),
     messages: await convertToModelMessages(messages),
-    // Persist the complete assistant response once streaming finishes
+    tools: chatTools,
+    // Allow the model to execute a tool and then generate a final text response (multi-step loop)
+    stopWhen: stepCountIs(5),
     async onFinish({ text }) {
-      await db.insert(messagesTable).values({
-        chatId: chat.id,
-        role: 'assistant',
-        parts: [{ type: 'text', text }],
-      });
+      if (text) {
+        await db.insert(messagesTable).values({
+          chatId: chat.id,
+          role: 'assistant',
+          parts: [{ type: 'text', text }],
+        });
+      }
     },
   });
 
@@ -77,6 +82,12 @@ app.post('/api/extract', async (c) => {
   });
 
   return c.json(output);
+});
+
+// Delete all chats and cascade-delete associated messages
+app.delete('/api/chat', async (c) => {
+  await db.delete(chats);
+  return c.json({ success: true });
 });
 
 serve({ fetch: app.fetch, port: 3000 }, (info) => {

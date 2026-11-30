@@ -15,3 +15,12 @@ export const messages = pgTable('messages', {
   parts: jsonb('parts').notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
+
+export const tasks = pgTable('tasks', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  title: text('title').notNull(),
+  priority: text('priority').notNull().default('medium'),
+  estimatedHours: text('estimated_hours').notNull().default('1'),
+  status: text('status').notNull().default('todo'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
