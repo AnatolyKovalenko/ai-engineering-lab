@@ -1,11 +1,12 @@
 import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
-import { streamText, convertToModelMessages } from 'ai';
+import { streamText, convertToModelMessages, generateText, Output } from 'ai';
 import { google } from '@ai-sdk/google';
 import { db } from './db/index.js';
 import { chats, messages as messagesTable } from './db/schema.js';
 import { asc, desc, eq } from 'drizzle-orm';
+import { taskExtractionSchema } from '@repo/shared';
 import 'dotenv/config';
 
 const app = new Hono();
@@ -62,6 +63,20 @@ app.post('/api/chat', async (c) => {
   });
 
   return result.toUIMessageStreamResponse();
+});
+
+app.post('/api/extract', async (c) => {
+  const { text } = await c.req.json();
+
+  const { output } = await generateText({
+    model: google('gemini-3.5-flash-lite'),
+    output: Output.object({
+      schema: taskExtractionSchema,
+    }),
+    prompt: `Extract structured task details from the following text:\n\n${text}`,
+  });
+
+  return c.json(output);
 });
 
 serve({ fetch: app.fetch, port: 3000 }, (info) => {

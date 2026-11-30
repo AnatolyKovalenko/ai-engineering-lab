@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport } from 'ai';
+import { TaskExtractor } from './TaskExtractor';
 
 export function App() {
   const [input, setInput] = useState('');
@@ -76,6 +77,8 @@ export function App() {
           {status === 'ready' ? 'Send' : 'Thinking...'}
         </button>
       </form>
+
+      <TaskExtractor />
     </div>
   );
 }
