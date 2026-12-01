@@ -1,13 +1,13 @@
 import { serve } from '@hono/node-server';
+import { google } from '@ai-sdk/google';
+import { taskExtractionSchema } from '@repo/shared';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
-import { streamText, generateText, Output, convertToModelMessages, stepCountIs } from 'ai';
+import { streamText, generateText, Output, convertToModelMessages, stepCountIs, embed } from 'ai';
+import { chats, messages as messagesTable, documents } from './db/schema.js';
 import { chatTools } from './tools.js';
-import { google } from '@ai-sdk/google';
 import { db } from './db/index.js';
-import { chats, messages as messagesTable } from './db/schema.js';
-import { asc, desc, eq } from 'drizzle-orm';
-import { taskExtractionSchema } from '@repo/shared';
+import { asc, desc, eq, cosineDistance, gt, sql } from 'drizzle-orm';
 import 'dotenv/config';
 
 const app = new Hono();
@@ -88,6 +88,56 @@ app.post('/api/extract', async (c) => {
 app.delete('/api/chat', async (c) => {
   await db.delete(chats);
   return c.json({ success: true });
+});
+
+// Save a document and generate its 768-dimensional vector embedding
+app.post('/api/documents', async (c) => {
+  const { title, content } = await c.req.json();
+
+  const { embedding } = await embed({
+    model: google.textEmbeddingModel('gemini-embedding-001'),
+    value: `${title}\n\n${content}`,
+    providerOptions: {
+      google: { outputDimensionality: 768 },
+    },
+  });
+
+  const [created] = await db
+    .insert(documents)
+    .values({ title, content, embedding })
+    .returning({ id: documents.id, title: documents.title });
+
+  return c.json(created);
+});
+
+// Semantic vector search using cosine similarity
+app.post('/api/search', async (c) => {
+  const { query } = await c.req.json();
+
+  const { embedding } = await embed({
+    model: google.textEmbeddingModel('gemini-embedding-001'),
+    value: query,
+    providerOptions: {
+      google: { outputDimensionality: 768 },
+    },
+  });
+
+  // Convert cosine distance (0..2) into similarity score (closer to 1 = more relevant)
+  const similarity = sql<number>`1 - (${cosineDistance(documents.embedding, embedding)})`;
+
+  const results = await db
+    .select({
+      id: documents.id,
+      title: documents.title,
+      content: documents.content,
+      similarity,
+    })
+    .from(documents)
+    .where(gt(similarity, 0.4))
+    .orderBy(desc(similarity))
+    .limit(3);
+
+  return c.json({ results });
 });
 
 serve({ fetch: app.fetch, port: 3000 }, (info) => {

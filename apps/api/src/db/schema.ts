@@ -1,8 +1,8 @@
-import { pgTable, uuid, text, timestamp, jsonb } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, text, timestamp, jsonb, vector, index } from 'drizzle-orm/pg-core';
 
 export const chats = pgTable('chats', {
   id: uuid('id').defaultRandom().primaryKey(),
-  title: text('title').notNull().default('Новий чат'),
+  title: text('title').notNull().default('Default Chat'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
@@ -24,3 +24,15 @@ export const tasks = pgTable('tasks', {
   status: text('status').notNull().default('todo'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
+
+export const documents = pgTable(
+  'documents',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    title: text('title').notNull(),
+    content: text('content').notNull(),
+    embedding: vector('embedding', { dimensions: 768 }).notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [index('embedding_idx').using('hnsw', table.embedding.op('vector_cosine_ops'))],
+);
