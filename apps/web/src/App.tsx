@@ -3,6 +3,7 @@ import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport } from 'ai';
 import { TaskExtractor } from './TaskExtractor';
 import { TaskCreatedWidget, TaskListWidget, type TaskItem } from './GenerativeWidgets';
+import { KnowledgeBase } from './KnowledgeBase';
 
 export function App() {
   const [input, setInput] = useState('');
@@ -146,6 +147,7 @@ export function App() {
       </form>
 
       <TaskExtractor />
+      <KnowledgeBase />
     </div>
   );
 }
