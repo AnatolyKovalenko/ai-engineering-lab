@@ -22,7 +22,7 @@ export function KnowledgeBase() {
     if (!title.trim() || !content.trim() || saving) return;
 
     setSaving(true);
-    setSaveMessage(null);
+    setSaveMessage('Enqueueing job in Redis...');
 
     try {
       const res = await fetch('http://localhost:3000/api/documents', {
@@ -32,12 +32,33 @@ export function KnowledgeBase() {
       });
       if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
 
-      setTitle('');
-      setContent('');
-      setSaveMessage('Document embedded and saved to pgvector!');
+      const { jobId } = await res.json();
+      setSaveMessage(`Job #${jobId} queued. Worker is generating embeddings...`);
+
+      // Poll job status until worker completes
+      const pollInterval = setInterval(async () => {
+        try {
+          const statusRes = await fetch(`http://localhost:3000/api/jobs/${jobId}`);
+          const jobData = await statusRes.json();
+
+          if (jobData.state === 'completed') {
+            clearInterval(pollInterval);
+            setTitle('');
+            setContent('');
+            setSaveMessage(`Indexed! Document "${jobData.result.title}" saved to pgvector.`);
+            setSaving(false);
+          } else if (jobData.state === 'failed') {
+            clearInterval(pollInterval);
+            setSaveMessage(`Job #${jobId} failed during indexing.`);
+            setSaving(false);
+          }
+        } catch {
+          clearInterval(pollInterval);
+          setSaving(false);
+        }
+      }, 1000);
     } catch (err) {
-      setSaveMessage(err instanceof Error ? err.message : 'Failed to save');
-    } finally {
+      setSaveMessage(err instanceof Error ? err.message : 'Failed to enqueue');
       setSaving(false);
     }
   };

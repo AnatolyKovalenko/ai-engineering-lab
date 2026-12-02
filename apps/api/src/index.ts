@@ -5,8 +5,9 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { streamText, generateText, Output, convertToModelMessages, stepCountIs, embed } from 'ai';
 import { chats, messages as messagesTable, documents } from './db/schema.js';
-import { chatTools } from './tools.js';
 import { db } from './db/index.js';
+import { chatTools } from './tools.js';
+import { documentQueue } from './queue.js';
 import { asc, desc, eq, cosineDistance, gt, sql } from 'drizzle-orm';
 import 'dotenv/config';
 
@@ -94,20 +95,26 @@ app.delete('/api/chat', async (c) => {
 app.post('/api/documents', async (c) => {
   const { title, content } = await c.req.json();
 
-  const { embedding } = await embed({
-    model: google.textEmbeddingModel('gemini-embedding-001'),
-    value: `${title}\n\n${content}`,
-    providerOptions: {
-      google: { outputDimensionality: 768 },
-    },
+  const job = await documentQueue.add('index-doc', { title, content });
+
+  return c.json({ jobId: job.id, status: 'queued' }, 202);
+});
+
+// Check background job status by ID
+app.get('/api/jobs/:id', async (c) => {
+  const jobId = c.req.param('id');
+  const job = await documentQueue.getJob(jobId);
+
+  if (!job) {
+    return c.json({ error: 'Job not found' }, 404);
+  }
+
+  const state = await job.getState(); // 'waiting' | 'active' | 'completed' | 'failed'
+  return c.json({
+    jobId: job.id,
+    state,
+    result: job.returnvalue,
   });
-
-  const [created] = await db
-    .insert(documents)
-    .values({ title, content, embedding })
-    .returning({ id: documents.id, title: documents.title });
-
-  return c.json(created);
 });
 
 // Semantic vector search using cosine similarity
