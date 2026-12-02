@@ -50,12 +50,14 @@ app.post('/api/chat', async (c) => {
       parts: lastUserMessage.parts,
     });
   }
-
   const result = streamText({
     model: google('gemini-3.5-flash-lite'),
+    system:
+      'You are a helpful AI assistant with access to a task database and an internal knowledge base. ' +
+      'When the user asks questions about rules, policies, documentation, or saved notes, ALWAYS call searchKnowledgeBase first. ' +
+      'Base your answer strictly on the retrieved sources. If no relevant sources are found, honestly say you do not have that information in the knowledge base.',
     messages: await convertToModelMessages(messages),
     tools: chatTools,
-    // Allow the model to execute a tool and then generate a final text response (multi-step loop)
     stopWhen: stepCountIs(5),
     async onFinish({ text }) {
       if (text) {
@@ -140,7 +142,7 @@ app.post('/api/search', async (c) => {
       similarity,
     })
     .from(documents)
-    .where(gt(similarity, 0.4))
+    .where(gt(similarity, 0.62)) // Stricter relevance threshold to filter out noise
     .orderBy(desc(similarity))
     .limit(3);
 

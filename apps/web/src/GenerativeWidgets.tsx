@@ -87,3 +87,63 @@ export function TaskListWidget({ tasks }: { tasks: TaskItem[] }) {
     </div>
   );
 }
+
+export interface SourceItem {
+  id: string;
+  title: string;
+  content: string;
+  similarity: number;
+}
+
+export function SourcesWidget({ sources }: { sources: SourceItem[] }) {
+  if (!sources.length) {
+    return (
+      <div style={{ fontSize: 12, color: '#94a3b8', margin: '6px 0' }}>
+        No matching documents found in Knowledge Base.
+      </div>
+    );
+  }
+
+  return (
+    <div
+      style={{
+        padding: 10,
+        borderRadius: 8,
+        background: '#eff6ff',
+        border: '1px solid #bfdbfe',
+        margin: '8px 0',
+      }}
+    >
+      <div style={{ fontSize: 11, fontWeight: 'bold', color: '#1d4ed8', marginBottom: 6 }}>
+        SOURCES USED ({sources.length})
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        {sources.map((src) => (
+          <div
+            key={src.id}
+            style={{
+              padding: 8,
+              background: '#fff',
+              borderRadius: 6,
+              border: '1px solid #dbeafe',
+              fontSize: 12,
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                fontWeight: 'bold',
+                color: '#1e3a8a',
+              }}
+            >
+              <span>{src.title}</span>
+              <span>{(src.similarity * 100).toFixed(1)}% match</span>
+            </div>
+            <div style={{ color: '#475569', marginTop: 2 }}>{src.content}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

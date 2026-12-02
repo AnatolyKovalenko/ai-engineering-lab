@@ -2,7 +2,13 @@ import { useEffect, useState } from 'react';
 import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport } from 'ai';
 import { TaskExtractor } from './TaskExtractor';
-import { TaskCreatedWidget, TaskListWidget, type TaskItem } from './GenerativeWidgets';
+import {
+  SourcesWidget,
+  TaskCreatedWidget,
+  TaskListWidget,
+  type SourceItem,
+  type TaskItem,
+} from './GenerativeWidgets';
 import { KnowledgeBase } from './KnowledgeBase';
 
 export function App() {
@@ -122,6 +128,18 @@ export function App() {
                 return (
                   <div key={i} style={{ fontSize: 13, color: '#64748b' }}>
                     Loading tasks...
+                  </div>
+                );
+              }
+
+              if (part.type === 'tool-searchKnowledgeBase') {
+                if (part.state === 'output-available') {
+                  const output = part.output as { sources: SourceItem[] };
+                  return <SourcesWidget key={i} sources={output.sources} />;
+                }
+                return (
+                  <div key={i} style={{ fontSize: 13, color: '#64748b' }}>
+                    Searching knowledge base...
                   </div>
                 );
               }
